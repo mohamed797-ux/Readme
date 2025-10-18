@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>📖 ReadMind</title>
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: linear-gradient(135deg, #111628, #1f253d);
+      color: #fff;
+      text-align: center;
+      padding: 30px;
+      min-height: 100vh;
+    }
+
+    h1 {
+      font-size: 2.2em;
+      margin-bottom: 10px;
+      color: #00e0ff;
+    }
+
+    p {
+      color: #ccc;
+      margin-bottom: 20px;
+    }
+
+    .container {
+      background: rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 25px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      max-width: 700px;
+      margin: auto;
+    }
+
+    input[type="file"] {
+      background: #00e0ff;
+      color: #111;
+      border: none;
+      padding: 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    select, button {
+      margin: 8px;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    select {
+      background: #fff;
+      color: #000;
+    }
+
+    button {
+      background: #00e0ff;
+      color: #000;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: #00bcd4;
+    }
+
+    #output, #summary, #flashcards, #mindmap {
+      margin-top: 15px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 10px;
+      padding: 15px;
+      text-align: left;
+      white-space: pre-wrap;
+      overflow-y: auto;
+    }
+
+    h3 {
+      color: #00e0ff;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h1>📖 ReadMind</h1>
+  <p>حوّل صفحات كتبك إلى ملخّصات ذكية وفلاش كارد بصوت واضح ومفهوم 🎧</p>
+
+  <div class="container">
+    <input type="file" id="imageInput" accept="image/*" />
+    <p id="status"></p>
+
+    <div id="output"></div>
+
+    <label for="langSelect">اختر اللغة:</label>
+    <select id="langSelect">
+      <option value="ar">العربية</option>
+      <option value="en">English</option>
+    </select>
+
+    <br />
+    <button onclick="speakText(extractedText)">🔊 تشغيل الصوت</button>
+    <button onclick="stopSpeaking()">⏹️ إيقاف الصوت</button>
+    <button onclick="summarizeText()">🧩 تلخيص النص</button>
+    <button onclick="createFlashcards()">🃏 فلاش كارد</button>
+    <button onclick="createMindMap()">🧠 خطة ذهنية</button>
+    <button onclick="clearStorage()">🧹 مسح البيانات</button>
+
+    <div id="summary"></div>
+    <div id="flashcards"></div>
+    <div id="mindmap"></div>
+  </div>
+
+  <!-- مكتبة OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@2.1.5/dist/tesseract.min.js"></script>
+
+  <script>
+    let extractedText = "";
+
+    // 📌 ضع هنا مفتاح OpenAI الخاص بك:
+    const OPENAI_API_KEY = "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";
+
+    // 🧠 استخراج النص من الصورة
+    document.getElementById("imageInput").addEventListener("change", function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      document.getElementById("status").innerText = "📄 جاري استخراج النص...";
+
+      Tesseract.recognize(file, 'ara+eng', {
+        logger: m => console.log(m)
+      }).then(({ data: { text } }) => {
+        extractedText = text.trim();
+        document.getElementById("output").innerText = extractedText || "❌ لم يتم العثور على نص واضح!";
+        document.getElementById("status").innerText = "✅ تم استخراج النص بنجاح!";
+        localStorage.setItem("lastText", extractedText);
+      });
+    });
+
+    // 🗣️ تشغيل الصوت
+    function speakText(text) {
+      const selectedLang = document.getElementById("langSelect").value;
+      if (!text || text.trim() === "") {
+        alert("مفيش نص يتقال 😅");
+        return;
+      }
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voices = speechSynthesis.getVoices();
+      let chosenVoice = voices.find(v => v.lang.startsWith(selectedLang)) || voices[0];
+      utterance.voice = chosenVoice;
+      utterance.lang = selectedLang;
+      utterance.rate = 1;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+
+      speechSynthesis.cancel();
+      speechSynthesis.speak(utterance);
+    }
+
+    // ⏹️ إيقاف الصوت
+    function stopSpeaking() {
+      speechSynthesis.cancel();
+    }
+
+    // 🧹 مسح البيانات
+    function clearStorage() {
+      localStorage.clear();
+      extractedText = "";
+      document.getElementById("output").innerText = "";
+      document.getElementById("summary").innerText = "";
+      document.getElementById("flashcards").innerText = "";
+      document.getElementById("mindmap").innerText = "";
+      alert("تم مسح البيانات ✅");
+    }
+
+    // 🔄 تحميل النص المحفوظ
+    window.onload = function() {
+      const saved = localStorage.getItem("lastText");
+      if (saved) {
+        extractedText = saved;
+        document.getElementById("output").innerText = saved;
+      }
+    };
+
+    // ✨ التلخيص - استخدام OpenAI
+    async function summarizeText() {
+      if (!extractedText.trim()) return alert("مفيش نص!");
+      document.getElementById("summary").innerText = "📚 جاري تلخيص النص...";
+      const summary = await fakeAI("لخص النص التالي بالعربية:\n" + extractedText);
+      document.getElementById("summary").innerHTML = "<h3>🧩 الملخص:</h3>" + summary;
+    }
+
+    // 🃏 إنشاء فلاش كارد
+    async function createFlashcards() {
+      if (!extractedText.trim()) return alert("مفيش نص!");
+      document.getElementById("flashcards").innerText = "🃏 جاري إنشاء الفلاش كارد...";
+      const cards = await fakeAI("استخرج أهم الأسئلة والإجابات من النص التالي:\n" + extractedText);
+      document.getElementById("flashcards").innerHTML = "<h3>🃏 فلاش كارد:</h3>" + cards;
+    }
+
+    // 🧠 إنشاء خطة ذهنية
+    async function createMindMap() {
+      if (!extractedText.trim()) return alert("مفيش نص!");
+      document.getElementById("mindmap").innerText = "🧠 جاري إنشاء الخطة الذهنية...";
+      const map = await fakeAI("أنشئ خطة ذهنية مختصرة للنص التالي:\n" + extractedText);
+      document.getElementById("mindmap").innerHTML = "<h3>🧠 الخطة الذهنية:</h3>" + map;
+    }
+
+    // 🎭 مؤقتًا (لأن مفيش اتصال فعلي بـ OpenAI هنا)
+    async function fakeAI(prompt) {
+      return new Promise(res => setTimeout(() => {
+        res("📌 النتيجة التجريبية بناءً على النص:\n" + prompt.slice(0, 200) + "...");
+      }, 2000));
+    }
+
+    speechSynthesis.onvoiceschanged = () => console.log("🎤 الأصوات جاهزة");
+  </script>
+</body>
+</html>
